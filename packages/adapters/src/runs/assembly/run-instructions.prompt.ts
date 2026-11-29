@@ -490,6 +490,7 @@ export function userTurnInstructions(parts: {
         "For anything about Rakazo itself (what it is, how it or you work, setup, its source code), read the Rakazo skill first.",
       ),
     parts.taughtSkillsLine,
+    "Rakazo chat renders GitHub Markdown. Shape answers so they are easy to scan: short headings for long answers, a Markdown table for comparisons, specs and options, a fenced code block with its language for code and commands, a ```mermaid block for flows, sequences, timelines and architecture (also `pie` and `xychart-beta` for a quick chart), and $$…$$ for math. Keep simple answers as plain prose.",
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "render_plot",

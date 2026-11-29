@@ -13,9 +13,19 @@ import {
   DialogTitle,
   Spinner,
 } from "@rakazo/ui-web";
-import { Check, Code2, Copy, Download, FileText, Play, X } from "lucide-react";
+import {
+  Check,
+  Code2,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Play,
+  Presentation,
+  X,
+} from "lucide-react";
 import type { RefObject } from "react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";
 import type { ArtifactTarget } from "../../lib/pages/artifact-open";
 import {
@@ -28,8 +38,12 @@ import { errorText } from "../../lib/query/user-error";
 import { BuiCard } from "../ai/primitives";
 import { IconTooltip } from "../IconTooltip";
 import { Notice } from "../Notice";
+import { officePreviewKind } from "./office/office-kind";
 import { PdfViewer } from "./PdfViewer";
 import { SandboxedHtmlViewer } from "./SandboxedHtmlViewer";
+
+// The Office parsers load when an Office file is first previewed, never with the chat.
+const OfficePreview = lazy(() => import("./office/OfficePreview"));
 
 type ArtifactFileCardProps = {
   target: ArtifactTarget;
@@ -48,7 +62,8 @@ function isPreviewable(mimeType: string) {
   return (
     isTextPreview(mimeType) ||
     artifactPreviewKind(mimeType) === "pdf" ||
-    artifactPreviewKind(mimeType) === "video"
+    artifactPreviewKind(mimeType) === "video" ||
+    officePreviewKind(mimeType) !== undefined
   );
 }
 
@@ -115,6 +130,10 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted text-foreground">
               {props.mimeType === "text/html" ? (
                 <Code2 size={21} strokeWidth={1.8} />
+              ) : officePreviewKind(props.mimeType) === "xlsx" ? (
+                <FileSpreadsheet size={21} strokeWidth={1.8} />
+              ) : officePreviewKind(props.mimeType) === "pptx" ? (
+                <Presentation size={21} strokeWidth={1.8} />
               ) : (
                 <FileText size={21} strokeWidth={1.8} />
               )}
@@ -207,6 +226,7 @@ function FilePreview({
     };
   }, [artifactId, targetBotId, targetGroupId, mimeType, t]);
   const kind = artifactPreviewKind(mimeType);
+  const office = officePreviewKind(mimeType);
 
   return (
     <>
@@ -280,6 +300,16 @@ function FilePreview({
           <Notice tone="error" className="m-5">
             {state.message}
           </Notice>
+        ) : office ? (
+          <Suspense
+            fallback={
+              <div className="absolute inset-0 grid place-items-center text-muted-foreground">
+                <Spinner aria-label={t`Loading preview…`} />
+              </div>
+            }
+          >
+            <OfficePreview kind={office} bytes={state.bytes} name={name} />
+          </Suspense>
         ) : kind === "html" && state.text !== undefined ? (
           <SandboxedHtmlViewer html={state.text} title={name} />
         ) : kind === "video" ? (

@@ -15,7 +15,9 @@ import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
+import type { PluggableList } from "unified";
 import { unified } from "unified";
 import type { HastNode } from "./table-utils";
 import "./markdown.web.css";
@@ -34,6 +36,7 @@ import {
   CopyTextFallback,
   useCopyText,
 } from "@rakazo/ui-web";
+import { HighlightedCode } from "./code-highlight.web";
 import { CheckIcon, CopyIcon, GlobeIcon, ImageIcon } from "./icons";
 import type { ChatMarkdownProps } from "./markdown";
 import {
@@ -59,6 +62,7 @@ import {
 import { useMarkdownCopy } from "./markdown-copy";
 import { useMarkdownLinkCopy, useMarkdownLinkTrust } from "./markdown-link-prompt";
 import { MarkdownTable, MarkdownTableSourceContext } from "./markdown-table";
+import { MathFormula, normalizeMathDelimiters } from "./math.web";
 import { isMermaidFence, mermaidSvgImage } from "./mermaid";
 import { useMermaidSvg } from "./mermaid.web";
 import { PAGE_ICON } from "./page-icon";
@@ -108,8 +112,14 @@ function CopyButton({ read, label }: { read: () => string; label: string }) {
 function CodeBlock({
   copyable,
   prose,
+  highlight,
+  children,
   ...props
-}: React.ComponentPropsWithoutRef<"pre"> & { copyable: boolean; prose: boolean }) {
+}: React.ComponentPropsWithoutRef<"pre"> & {
+  copyable: boolean;
+  prose: boolean;
+  highlight?: { code: string; language: string };
+}) {
   const copy = useMarkdownCopy();
   const preRef = useRef<HTMLPreElement>(null);
   // The parser ends a fence's code with a newline the author didn't write.
@@ -117,7 +127,17 @@ function CodeBlock({
 
   return (
     <div className="rk-chat-markdown-pre-wrap">
-      <pre {...props} className={prose ? "rk-chat-markdown-pre-prose" : undefined} ref={preRef} />
+      <pre {...props} className={prose ? "rk-chat-markdown-pre-prose" : undefined} ref={preRef}>
+        {highlight && !prose ? (
+          <HighlightedCode
+            code={highlight.code.replace(/\n$/, "")}
+            language={highlight.language}
+            fallback={children}
+          />
+        ) : (
+          children
+        )}
+      </pre>
       {copyable ? <CopyButton read={readCode} label={copy.copyCode} /> : null}
     </div>
   );
@@ -183,10 +203,20 @@ function MarkdownPre({
 }: React.ComponentPropsWithoutRef<"pre"> & { node?: MarkdownHast }) {
   const streamingSource = useContext(StreamingSourceContext);
   const diagram = mermaidFenceSource(node);
-  const prose = diagram === undefined && isProseFence(fenceLanguage(node));
+  const language = fenceLanguage(node);
+  const prose = diagram === undefined && isProseFence(language);
+  const code = codeText(codeElement(node));
   const codeBlock = (
-    <CodeBlock {...props} copyable={/\S/.test(codeText(codeElement(node)))} prose={prose} />
+    <CodeBlock
+      {...props}
+      copyable={/\S/.test(code)}
+      prose={prose}
+      highlight={language ? { code, language } : undefined}
+    />
   );
+  if (language === "math" && diagram === undefined) {
+    return <MathFormula source={code} display fallback={codeBlock} />;
+  }
   if (diagram === undefined) return codeBlock;
   // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
   // since a display-only closing fence must never trigger a diagram render.
@@ -679,6 +709,22 @@ const components: Components = {
     );
   },
   pre: MarkdownPre,
+  code({ node: _node, className, children, ...props }) {
+    if (className?.includes("math-inline") && typeof children === "string") {
+      return (
+        <MathFormula
+          source={children}
+          display={false}
+          fallback={<code className={className}>{children}</code>}
+        />
+      );
+    }
+    return (
+      <code className={className} {...props}>
+        {children}
+      </code>
+    );
+  },
   table({ node, children, ...props }) {
     return (
       <MarkdownTable node={node} tableProps={props}>
@@ -743,7 +789,9 @@ export function LinkifiedText({
   );
 }
 
-const remarkPlugins = [remarkGfm, remarkBreaks];
+// Single $ stays text, so prices like $5 and $10 never turn into math.
+const mathOptions = { singleDollarTextMath: false };
+const remarkPlugins: PluggableList = [remarkGfm, [remarkMath, mathOptions], remarkBreaks];
 const rehypePlugins = [preserveSkippedTableText];
 
 // MarkdownImage decides what an image source may do, so it receives the source as written.
@@ -812,7 +860,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 type SourceBlock = { start: number; source: string; type: string; key: string };
 type SplitSource = { text: string; blocks: SourceBlock[] };
 
-const blockParser = unified().use(remarkParse).use(remarkGfm);
+const blockParser = unified().use(remarkParse).use(remarkGfm).use(remarkMath, mathOptions);
 // Link and footnote definitions apply to the whole document, so such text is never split.
 const definition = /\]:/;
 
@@ -867,11 +915,12 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   const [split, setSplit] = useState(streaming);
   if (streaming && !split) setSplit(true);
   const previousSplit = useRef<SplitSource | undefined>(undefined);
+  const source = useMemo(() => normalizeMathDelimiters(children), [children]);
   const blocks = useMemo(() => {
     if (!split) return undefined;
-    previousSplit.current = splitSource(children, previousSplit.current);
+    previousSplit.current = splitSource(source, previousSplit.current);
     return previousSplit.current.blocks;
-  }, [children, split]);
+  }, [source, split]);
 
   const inlineChips = useMemo(() => ({ renderMention, onOpenPage }), [renderMention, onOpenPage]);
   return (
@@ -894,7 +943,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
                   </Fragment>
                 ))
               ) : (
-                <MarkdownBlock source={children} streaming={streaming} />
+                <MarkdownBlock source={source} streaming={streaming} />
               )}
             </PlainTextOnFailure>
           </LinkFaviconsPausedContext.Provider>

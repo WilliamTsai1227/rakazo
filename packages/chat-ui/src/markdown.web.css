@@ -429,3 +429,15 @@ a.rk-chat-link:hover .rk-chat-link-label {
   outline-offset: 2px;
   border-radius: 2px;
 }
+
+/* Display math: centred on its own line, scrolling sideways when wider than the message. */
+.rk-chat-markdown-math {
+  margin: 0.65em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15em 0;
+}
+
+.rk-chat-markdown .katex {
+  font-size: 1.08em;
+}
