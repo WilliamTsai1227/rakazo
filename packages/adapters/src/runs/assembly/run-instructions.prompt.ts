@@ -154,7 +154,7 @@ export function dockerComputerToolInstruction(
     : builtinOffered(disabled, "shell");
   if (shellOffered) {
     parts.push(
-      "This computer is a Debian bookworm container running unprivileged with persistent home `/home/rakazo`. There is no sudo, cron, Docker daemon, or running systemd; system packages cannot be installed with `apt` at runtime, and `pip` is not installed, so `uv` is the way to add Python packages (`uv run --with <package>` runs a script with a library). Also installed: `git`, `ssh`, `curl`, `jq`, `unzip`, `rg`, `fd`, `file`, `sqlite3`, ImageMagick, and a graphical browser (Chromium by default).",
+      "This computer is a Debian bookworm container running unprivileged with persistent home `/home/rakazo`. There is no sudo, cron, Docker daemon, or running systemd; system packages cannot be installed with `apt` at runtime, and `pip` is not installed, so `uv` is the way to add Python packages (`uv run --with <package>` runs a script with a library). Also installed: `git`, `ssh`, `curl`, `jq`, `unzip`, `rg`, `fd`, `file`, `sqlite3`, ImageMagick, `ffmpeg`, LibreOffice (`soffice --headless --convert-to pdf` renders .docx, .pptx and .xlsx so you can check a document's layout before sending it), the Python libraries `python-docx`, `python-pptx`, `xlsxwriter`, `matplotlib` and `reportlab`, and a graphical browser (Chromium by default).",
     );
   }
   if (shellOffered) {

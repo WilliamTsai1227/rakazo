@@ -192,6 +192,25 @@ RUN set -eux; \
 COPY --chmod=755 install-agent-browser.sh /tmp/install-agent-browser.sh
 RUN /tmp/install-agent-browser.sh /usr/local/bin && rm /tmp/install-agent-browser.sh \
   && mkdir -p /usr/local/lib/rakazo
+# Office documents and media. LibreOffice renders .pptx/.docx/.xlsx to PDF or PNG so a bot
+# can check its own layout before sending, and converts between formats; ffmpeg cuts,
+# joins and captions video. Bookworm has no python3-pptx, so it is pinned through uv.
+ARG PYTHON_PPTX_VERSION=1.0.2
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libreoffice-writer \
+    libreoffice-calc \
+    libreoffice-impress \
+    ffmpeg \
+    python3-docx \
+    python3-xlsxwriter \
+    python3-matplotlib \
+    python3-reportlab \
+    python3-pil \
+  && rm -rf /var/lib/apt/lists/* \
+  && uv pip install --system --break-system-packages --no-cache "python-pptx==${PYTHON_PPTX_VERSION}" \
+  && soffice --version \
+  && ffmpeg -hide_banner -version | head -1 \
+  && python3 -c 'import docx, pptx, xlsxwriter, matplotlib, reportlab, PIL; print("office libs ok")'
 ENV DISPLAY=:1
 ENV HOME=/home/rakazo
 # Keep UTF-8 explicit (an empty LANG broke non-ASCII file handling in the
