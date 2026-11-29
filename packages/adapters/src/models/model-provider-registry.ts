@@ -23,6 +23,10 @@ import {
   OPENAI_IMAGE_MODELS,
   OpenAIMediaGenerationProvider,
 } from "../providers/media/openai/openai-media.js";
+import {
+  CODEX_IMAGE_MODELS,
+  CodexMediaGenerationProvider,
+} from "../providers/media/openai-codex/codex-media.js";
 import { OpenRouterMediaGenerationProvider } from "../providers/media/openrouter/openrouter-media.js";
 import { openRouterMediaModels } from "../providers/media/openrouter/openrouter-media-models.js";
 import { OpenRouterUsageLookup } from "./endpoints/openrouter-usage.js";
@@ -79,6 +83,8 @@ export interface ModelProviderDefinition {
   media?: {
     images?: MediaModelList;
     video?: MediaModelList;
+    /** A subscription sign-in makes the media too, with its current access token as the key. */
+    subscription?: true;
     /** A model left out is the list's default. */
     create(connection: {
       apiKey: string;
@@ -96,6 +102,10 @@ const unauthorized = async (response: Response) =>
 const openAIImages: MediaModelList = {
   defaultModel: OPENAI_IMAGE_MODELS[0]!,
   models: async () => OPENAI_IMAGE_MODELS.map(({ id, label }) => ({ id, label })),
+};
+const codexImages: MediaModelList = {
+  defaultModel: CODEX_IMAGE_MODELS[0]!,
+  models: async () => [...CODEX_IMAGE_MODELS],
 };
 const openRouterImages: MediaModelList = {
   defaultModel: { id: "openai/gpt-image-2", label: "OpenAI: GPT Image 2" },
@@ -131,6 +141,15 @@ export const modelProviders = {
         url: "https://chatgpt.com/#settings/Security",
         note: "Workspace accounts need an admin to turn this on.",
       },
+    },
+    media: {
+      images: codexImages,
+      subscription: true,
+      create: ({ apiKey, imageModel }) =>
+        new CodexMediaGenerationProvider({
+          accessToken: apiKey,
+          model: imageModel ?? codexImages.defaultModel.id,
+        }),
     },
   },
   openai: {

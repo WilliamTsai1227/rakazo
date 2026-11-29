@@ -19,6 +19,7 @@ import {
   operatorMaxTokens,
   resolveCompletionMaxTokens,
 } from "../pi-runtime-limits.js";
+import { mayUseNativeWebSearch, nativeWebSearchPayload } from "./native-web-search.js";
 
 /** Stable OpenCode affinity id for a bot conversation (and optional nested agent). */
 export function conversationSessionId(threadId: string, botId: string, agentId?: string): string {
@@ -314,6 +315,19 @@ export function reliableStreamOptions(
       },
     };
   }
+
+  const callerPayload = next.onPayload;
+  next = !mayUseNativeWebSearch(model)
+    ? next
+    : {
+        ...next,
+        onPayload: async (payload, requestModel) => {
+          const fromCaller = callerPayload ? await callerPayload(payload, requestModel) : undefined;
+          const current = fromCaller ?? payload;
+          const token = typeof accessToken === "function" ? accessToken() : accessToken;
+          return nativeWebSearchPayload(model, current, token) ?? fromCaller;
+        },
+      };
 
   // OpenCode Go/Zen require a sticky x-opencode-session header (affinity + some
   // models 400 without it). Pi 0.85.1 does not attach that header on its own.

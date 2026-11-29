@@ -82,6 +82,14 @@ export interface MediaSourceDeps {
   secretStore: Pick<SecretStore, "load">;
   /** The deployment-wide provider, used when the owner has no connection that makes the media. */
   mediaGeneration?: MediaGenerationProvider;
+  /**
+   * A current access token for a subscription sign-in, refreshed and saved as runs do. Without it,
+   * only API key connections make media.
+   */
+  subscriptionToken?: (
+    connection: { id: string; secretId: string; provider: string },
+    plaintext: string,
+  ) => Promise<string>;
 }
 
 type ConnectionMedia = NonNullable<ModelProviderDefinition["media"]>;
@@ -138,7 +146,7 @@ async function connectionProvider(
 ): Promise<MediaGenerationProvider | undefined> {
   const connection = await deps.prisma.userModelCredential.findFirst({
     where: { id: connectionId, userId },
-    select: { provider: true, secretId: true },
+    select: { id: true, provider: true, secretId: true },
   });
   const media = connection && connectionMedia(connection.provider);
   if (!media) return undefined;
@@ -155,9 +163,15 @@ async function connectionProvider(
     getLogger().warn("media.connection_secret_unreadable", { "media.connection_id": connectionId });
     return undefined;
   }
-  return secret.kind === "api_key"
-    ? media.create({ apiKey: secret.key, zeroDataRetention: secret.zeroDataRetention, ...models })
-    : undefined;
+  if (secret.kind === "api_key")
+    return media.create({
+      apiKey: secret.key,
+      zeroDataRetention: secret.zeroDataRetention,
+      ...models,
+    });
+  if (secret.kind !== "oauth" || !media.subscription || !deps.subscriptionToken) return undefined;
+  const apiKey = await deps.subscriptionToken(connection, plaintext);
+  return media.create({ apiKey, ...models });
 }
 
 /** The provider that made, or will keep checking, a video job saved with this source. */

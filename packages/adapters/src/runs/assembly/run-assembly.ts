@@ -1,9 +1,15 @@
+import { MediaGenerationError } from "@rakazo/adapter-kit";
 import { bestEffort } from "@rakazo/logging";
 import { resolveRunMediaSources } from "../../media/media-sources.js";
 import { hostedMediaWithinAllowance } from "../../media/media-usage.js";
 import { isMeetingChat, recentChatMeetings } from "../../meetings/meeting-chat.js";
 import { recentMeetingContext } from "../../meetings/meeting-chat.prompt.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
+import {
+  resolveStoredModelAuth,
+  withModelCredentialLock,
+} from "../../models/model-credential-refresh.js";
+import { isRetiredModelCredentialError } from "../../runtime/pi/models/pi-oauth.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { mayOpenModelStream, requeueComputerRun } from "../lifecycle/run-lifecycle.js";
 import { takeoverCheckpointOf } from "../turn/takeover-resume.js";
@@ -53,6 +59,24 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
             hold.deps.prisma,
             services.mediaGeneration,
           ),
+          subscriptionToken: (connection, plaintext) =>
+            withModelCredentialLock(connection.secretId, () =>
+              resolveStoredModelAuth(
+                hold.deps.prisma,
+                hold.deps.secretStore,
+                { userId: hold.run.userId, spaceId: hold.run.spaceId },
+                connection,
+                plaintext,
+                connection.provider,
+              ).then(
+                ({ apiKey }) => apiKey,
+                (error: unknown) => {
+                  if (isRetiredModelCredentialError(error))
+                    throw new MediaGenerationError("authentication");
+                  throw error;
+                },
+              ),
+            ),
         },
         hold.run,
       )

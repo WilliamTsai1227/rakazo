@@ -64,10 +64,11 @@ describe("Pi runtime transport", () => {
     { source: "API", provider: "custom-provider", api: "openai-codex-responses" },
   ])("forces SSE when Codex is identified by $source", ({ provider, api }) => {
     const model = { provider, api } as Model<Api>;
-    const { transformHeaders, ...rest } = reliableStreamOptions(model, {
+    const { transformHeaders, onPayload, ...rest } = reliableStreamOptions(model, {
       transport: "auto",
       maxRetries: 4,
     });
+    expect(onPayload).toBeTypeOf("function");
 
     expect(rest).toEqual({
       ...streamDefaults,
@@ -156,12 +157,11 @@ describe("Pi runtime transport", () => {
         "https://api.openai.com/auth": { chatgpt_compute_residency: "us-east" },
       });
 
-      const { transformHeaders, ...rest } = reliableStreamOptions(
-        model,
-        { transport: "auto" },
-        undefined,
-        token,
-      );
+      const {
+        transformHeaders,
+        onPayload: _onPayload,
+        ...rest
+      } = reliableStreamOptions(model, { transport: "auto" }, undefined, token);
       expect(rest).toEqual({ ...streamDefaults, transport: "sse" });
       expect(await transformHeaders?.({})).toEqual({
         "x-openai-internal-codex-residency": "us-east",

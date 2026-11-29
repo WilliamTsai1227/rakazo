@@ -129,7 +129,7 @@ export async function requestImagesApiImage(
   const item = result.data.data[0]!;
   const bytes =
     "b64_json" in item
-      ? decodeImage(item.b64_json)
+      ? decodeImagesApiBase64(item.b64_json)
       : await download(item.url, options, context, signal);
   // The format is read from the bytes: servers differ in what they return and how they label it.
   const mimeType = detectImageMimeType(bytes);
@@ -172,7 +172,7 @@ async function download(
   }
 }
 
-function decodeImage(raw: string): Uint8Array {
+export function decodeImagesApiBase64(raw: string): Uint8Array {
   // Some servers wrap base64 lines.
   const encoded = raw.replace(/\s/g, "");
   if (encoded.length > ATTACHMENT_MAX_BASE64_LENGTH) throw new MediaGenerationError("output_limit");

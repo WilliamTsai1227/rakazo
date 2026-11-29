@@ -10,6 +10,10 @@ billing are often separate.
 **Sign in with ChatGPT**. You need an eligible plan with available Codex usage. Available models
 can differ from those in the ChatGPT app.
 
+A ChatGPT sign-in also makes images: bots' `generate_image` uses ChatGPT's own image tool, and
+**Settings → Models → Image model** lists it. While a bot's web tools are on, its searches use
+ChatGPT's own web search, which cites its sources.
+
 Connecting an **OpenAI API key** instead uses separate API billing, not your subscription allowance.
 See the [official OpenAI authentication documentation](https://learn.chatgpt.com/docs/auth#openai-authentication).
 
@@ -18,6 +22,9 @@ See the [official OpenAI authentication documentation](https://learn.chatgpt.com
 **Yes, through Claude sign-in.** Open **Settings → Models**, find **Anthropic**, and choose
 **Sign in with Claude**. You need a Claude Pro or Max plan. Usage counts against your plan's
 limits.
+
+While a bot's web tools are on, a Claude sign-in also offers Claude's own web search, up to five
+searches a turn. Claude does not make images: connect ChatGPT or an image-capable API key for that.
 
 Connecting an **Anthropic API key** instead uses separate API billing, not your subscription allowance.
 

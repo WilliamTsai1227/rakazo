@@ -1,0 +1,18 @@
+# Local override for Colima: its macOS folder sharing rejects chown, so keep /data in a
+# Docker named volume instead of the ./data bind mount. Not part of the upstream repo.
+services:
+  supervisor:
+    volumes:
+      - rakazo-data:/data
+  data-init:
+    volumes:
+      - rakazo-data:/data
+  api:
+    volumes:
+      - rakazo-data:/data
+  worker:
+    volumes:
+      - rakazo-data:/data
+
+volumes:
+  rakazo-data:
