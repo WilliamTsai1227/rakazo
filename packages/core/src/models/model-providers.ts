@@ -1,6 +1,7 @@
 import type { Bot, ModelApiProtocol, ModelCatalogEntry, ModelSettings } from "@rakazo/contracts";
 import {
   canonicalPiProviderId,
+  MAX_ENABLED_MODEL_IDS,
   modelConnectionNames,
   normalizeOpenAiCompatibleBaseUrl,
   OPENAI_COMPATIBLE_PROVIDER_ID,
@@ -674,6 +675,19 @@ export function toggleEnabledModelId(
   enabled: boolean,
 ): string[] {
   return enabled ? [...new Set([...enabledIds, id])] : enabledIds.filter((entry) => entry !== id);
+}
+
+/**
+ * The enabled ids after the endpoint lists its models: a new endpoint enables everything it
+ * serves, while ticks already made, or saved for this endpoint, stay as they are.
+ */
+export function enableDiscoveredModelIds(
+  enabledIds: readonly string[],
+  discoveredIds: readonly string[],
+  savedEndpoint: boolean,
+): string[] {
+  if (savedEndpoint || enabledIds.length) return [...enabledIds];
+  return discoveredIds.slice(0, MAX_ENABLED_MODEL_IDS);
 }
 
 /**

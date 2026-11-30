@@ -11,9 +11,11 @@ import {
   matchCompatibleEndpointPreset,
   modelRoutingForm,
   OPENAI_COMPATIBLE_PROVIDER_ID,
+  savedCompatibleEndpointMatches,
 } from "@rakazo/contracts";
 import type { ConnectionFormFields } from "@rakazo/core";
 import {
+  enableDiscoveredModelIds,
   modelConnectionFormSecrets,
   sameCompatibleModelEndpoint,
   sanitizeModelConnectionError,
@@ -157,6 +159,8 @@ export function useModelConnectionForm({
       onModels: (models) => {
         const current = modelIdRef.current.trim();
         setModelId(current || models[0] || "");
+        const savedEndpoint = savedCompatibleEndpointMatches(baseUrl, credential?.baseUrl);
+        setEnabledModelIds((enabled) => enableDiscoveredModelIds(enabled, models, savedEndpoint));
         onModelsFound?.(models, current);
       },
       errorMessage: (err) => connectionErrorText(err, t`Could not reach this model server`),

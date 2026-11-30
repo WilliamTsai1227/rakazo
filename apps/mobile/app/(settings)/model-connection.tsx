@@ -20,6 +20,7 @@ import {
   connectionFormModelId,
   connectionModels,
   dataRetentionDirty,
+  enableDiscoveredModelIds,
   modelConnectionFormSecrets,
   modelConnectRequest,
   sameCompatibleModelEndpoint,
@@ -137,7 +138,11 @@ export default function ModelConnection() {
     {
       request: (input) =>
         rpc("models/probeOpenAiCompatible", input, { timeoutMs: MODEL_CONNECT_TIMEOUT_MS }),
-      onModels: (models) => setModelId((current) => current.trim() || models[0] || ""),
+      onModels: (models) => {
+        setModelId((current) => current.trim() || models[0] || "");
+        const savedEndpoint = savedCompatibleEndpointMatches(baseUrl, credential?.baseUrl);
+        setEnabledModelIds((enabled) => enableDiscoveredModelIds(enabled, models, savedEndpoint));
+      },
       errorMessage: (err) => connectionErrorText(err, t`Could not reach this model server`),
     },
   );

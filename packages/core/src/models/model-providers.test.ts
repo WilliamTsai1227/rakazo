@@ -8,6 +8,7 @@ import {
   connectedModelChoices,
   connectionForModelChoice,
   credentialForModel,
+  enableDiscoveredModelIds,
   filterModelChoices,
   groupModelChoices,
   latestModelChoices,
@@ -465,6 +466,12 @@ describe("openai-compatible model rows", () => {
     expect(toggleEnabledModelId(["a"], "b", true)).toEqual(["a", "b"]);
     expect(toggleEnabledModelId(["a", "b"], "b", true)).toEqual(["a", "b"]);
     expect(toggleEnabledModelId(["a", "b"], "a", false)).toEqual(["b"]);
+  });
+
+  it("enables every model a new endpoint lists, and keeps ticks already made or saved", () => {
+    expect(enableDiscoveredModelIds([], ["a", "b"], false)).toEqual(["a", "b"]);
+    expect(enableDiscoveredModelIds(["b"], ["a", "b"], false)).toEqual(["b"]);
+    expect(enableDiscoveredModelIds([], ["a", "b"], true)).toEqual([]);
   });
 
   it("allows a default only from a saved list, and any default when the list is unread", () => {

@@ -285,11 +285,13 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     await expect(modelSearch).toBeVisible();
     await captureScreenshot(page, testInfo, "compatible-model-list-search");
     await modelSearch.fill("fixture-extra-8");
-    await expect(page.getByText("1 selected model is hidden by your search.")).toBeVisible();
+    await expect(page.getByText("10 selected models are hidden by your search.")).toBeVisible();
     await captureScreenshot(page, testInfo, "compatible-model-list-search-filtered");
     await modelSearch.fill("");
     await expect(page.getByRole("checkbox", { name: LOCAL_MODEL_ID })).toBeChecked();
-    await page.getByRole("checkbox", { name: SECOND_MODEL_ID }).check();
+    // Every model the server lists starts enabled.
+    await expect(page.getByRole("checkbox", { name: SECOND_MODEL_ID })).toBeChecked();
+    await page.getByRole("checkbox", { name: "fixture-extra-0" }).uncheck();
     await enabledModels.click();
     await expect(modelSearch).toBeHidden();
     await page.getByText("Advanced", { exact: true }).click();
@@ -345,7 +347,11 @@ test("connects, lists, and uses an OpenAI-compatible endpoint", async ({ page },
     );
     expect(
       savedCredentials.find((entry) => entry.modelId === LOCAL_MODEL_ID)?.enabledModelIds,
-    ).toEqual([LOCAL_MODEL_ID, SECOND_MODEL_ID]);
+    ).toEqual([
+      LOCAL_MODEL_ID,
+      SECOND_MODEL_ID,
+      ...Array.from({ length: 8 }, (_, index) => `fixture-extra-${index + 1}`),
+    ]);
 
     await saved.getByLabel("OpenAI-compatible server URL").fill("");
     await expect(saved.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
