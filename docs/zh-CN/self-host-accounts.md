@@ -110,7 +110,7 @@ OIDC_EMAIL_VERIFIED_CLAIM=
 OIDC_AUTHORIZATION_PARAMS=
 ```
 
-Issuer 必须是 HTTPS，并与发现文档中的 issuer 完全一致。Rakazo 加载 `<issuer>/.well-known/openid-configuration`，用发现 JWKS 校验 ID token 的 issuer、audience 和 nonce，并使用带 PKCE 的授权码流程。额外 scope 可以用空格或逗号分隔；`openid email profile` 总是会请求。`OIDC_NAME` 是按钮标签，默认为 “SSO”。密钥只在 API 上保留；Compose 会清除 worker 的 OIDC 凭据。能力端点只暴露标签、发现可用性和已启用的登录方式。
+Issuer 必须是 HTTPS，并与发现文档中的 issuer 完全一致。Rakazo 加载 `<issuer>/.well-known/openid-configuration`，用发现 JWKS 校验 ID token 的 issuer、audience 和 nonce，并使用带 PKCE 的授权码流程。额外 scope 可以用空格或逗号分隔；`openid email profile` 总是会请求。`OIDC_NAME` 是按钮标签，默认为 “SSO”。密钥只留在服务器上：worker 只接收 issuer、client ID 和 client secret，用于为 Microsoft 365 工具续期访问权限。能力端点只暴露标签、发现可用性和已启用的登录方式。
 
 在提供商处注册这个回调 URI（使用公开的 `BETTER_AUTH_URL` origin）：
 

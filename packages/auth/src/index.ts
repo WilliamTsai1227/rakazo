@@ -134,6 +134,8 @@ export interface AuthEnv {
   afterReplaceSession?: (previous: AuthSession, session: AuthSession) => Promise<void>;
   /** Runs after each sign-in, with the headers of the request that signed in. */
   afterSignIn?: (userId: string, headers?: Headers) => Promise<void>;
+  /** Receives the refresh token each OpenID Connect sign-in grants, when the server keeps it. */
+  onOidcRefreshToken?: (userId: string, refreshToken: string) => Promise<void>;
   /** The operator provisions accounts from a directory over SCIM (see `createDirectory`). */
   directoryProvisioning?: boolean;
 }
@@ -262,6 +264,15 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
   // Better Auth's own token key, so every stored token shares one cipher and key.
   let authContext: Promise<{ secretConfig: TokenKey }> | undefined;
   const tokenKey = async () => (await authContext!).secretConfig;
+  const handOverOidcRefreshToken = async (account: {
+    providerId?: string;
+    userId?: string;
+    refreshToken?: string | null;
+  }) => {
+    if (!env.onOidcRefreshToken || account.providerId !== "oidc" || !account.userId) return;
+    const refreshToken = await openIdToken(await tokenKey(), account.refreshToken);
+    if (refreshToken) await env.onOidcRefreshToken(account.userId, refreshToken);
+  };
   const attributionField = {
     type: "string",
     required: false,
@@ -754,8 +765,10 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           before: async (account) => ({
             data: { ...account, idToken: await sealIdToken(await tokenKey(), account.idToken) },
           }),
+          after: (account) => handOverOidcRefreshToken(account),
         },
         update: {
+          after: (account) => handOverOidcRefreshToken(account),
           before: async (account) =>
             account.idToken === undefined
               ? undefined

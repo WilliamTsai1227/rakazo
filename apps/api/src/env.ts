@@ -4,6 +4,7 @@ import type {
   ApnsVoipConfig,
   MessagingEnvironmentValues,
   SandboxProviderOptions,
+  SignInClient,
 } from "@rakazo/adapters";
 import {
   absoluteHttpOrigin,
@@ -60,6 +61,8 @@ export interface AppEnv extends MessagingEnvironmentValues {
   /** Opt-in Have I Been Pwned check for new passwords. Default off: it calls an outside service. */
   breachedPasswordCheck?: boolean;
   oidc?: OidcConfig;
+  /** The OpenID Connect client, which connectors acting as a signed-in person renew access with. */
+  signInClient: SignInClient | undefined;
   /** Google and Apple sign-in. Absent when neither provider is configured. */
   social?: SocialAuthConfig;
   /** Bearer token the identity provider presents to provision accounts over SCIM. */
@@ -282,6 +285,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): AppEnv {
     passwordAuth,
     breachedPasswordCheck: source.AUTH_BREACHED_PASSWORD_CHECK_ENABLED === "true",
     oidc,
+    signInClient: oidc && {
+      issuer: oidc.issuer,
+      clientId: oidc.clientId,
+      clientSecret: oidc.clientSecret,
+    },
     social,
     scimBearerToken,
     nodeEnv: source.NODE_ENV ?? "",

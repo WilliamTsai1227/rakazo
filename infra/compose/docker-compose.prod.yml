@@ -649,6 +649,10 @@ services:
       replicas: ${RAKAZO_WORKER_REPLICAS:-1}
     environment:
       <<: *app-environment
+      # Renews the access people's own sign-in grants, for connectors that act as them.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       WEB_ORIGIN:
       GRAPHILE_WORKER_CONCURRENCY:
       # A stopping worker ends the turns it is running before it hands them back, which fits

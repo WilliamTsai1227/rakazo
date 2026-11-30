@@ -133,7 +133,7 @@ OIDC_EMAIL_VERIFIED_CLAIM=
 OIDC_AUTHORIZATION_PARAMS=
 ```
 
-issuer ต้องเป็น HTTPS และตรงกับ issuer ใน discovery document ทุกตัวอักษร Rakazo โหลด `<issuer>/.well-known/openid-configuration` ตรวจ ID token กับ JWKS จาก discovery พร้อมตรวจ issuer, audience และ nonce และใช้ authorization code กับ PKCE scope เพิ่มเติมคั่นด้วยช่องว่างหรือจุลภาคได้ `openid email profile` จะถูกขอเสมอ `OIDC_NAME` คือข้อความบนปุ่ม ค่าเริ่มต้นคือ “SSO” secret อยู่บน API เท่านั้น Compose ล้าง OIDC credential ของ worker capabilities endpoint เปิดเผยเพียงข้อความปุ่ม สถานะ discovery และวิธียืนยันตัวตนที่เปิดอยู่
+issuer ต้องเป็น HTTPS และตรงกับ issuer ใน discovery document ทุกตัวอักษร Rakazo โหลด `<issuer>/.well-known/openid-configuration` ตรวจ ID token กับ JWKS จาก discovery พร้อมตรวจ issuer, audience และ nonce และใช้ authorization code กับ PKCE scope เพิ่มเติมคั่นด้วยช่องว่างหรือจุลภาคได้ `openid email profile` จะถูกขอเสมอ `OIDC_NAME` คือข้อความบนปุ่ม ค่าเริ่มต้นคือ “SSO” secret อยู่บนเซิร์ฟเวอร์เท่านั้น worker ได้รับเพียง issuer, client ID และ client secret เพื่อต่ออายุการเข้าถึงสำหรับเครื่องมือ Microsoft 365 capabilities endpoint เปิดเผยเพียงข้อความปุ่ม สถานะ discovery และวิธียืนยันตัวตนที่เปิดอยู่
 
 ลงทะเบียน redirect URI นี้ที่ provider (ใช้ origin สาธารณะของ `BETTER_AUTH_URL`):
 

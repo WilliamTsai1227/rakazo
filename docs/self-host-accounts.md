@@ -202,8 +202,9 @@ The issuer must be HTTPS and exactly match the discovery document's issuer. Raka
 `<issuer>/.well-known/openid-configuration`, verifies ID tokens against discovery JWKS with
 issuer, audience and nonce checks, and uses authorization codes with PKCE. Additional scopes
 may be space- or comma-separated; `openid email profile` are always requested. `OIDC_NAME`
-is the button label, defaulting to “SSO”. Secrets remain on the API; Compose clears the worker's
-OIDC credentials. The capabilities endpoint exposes only the label, discovery availability,
+is the button label, defaulting to “SSO”. Secrets stay on the server: the worker receives only
+the issuer, client ID and client secret, to renew access for [Microsoft 365 tools](#microsoft-365-tools-for-bots).
+The capabilities endpoint exposes only the label, discovery availability,
 and enabled authentication methods.
 
 Register this redirect URI at the provider (using your public `BETTER_AUTH_URL` origin):
@@ -226,6 +227,27 @@ omits `email_verified` and proves the email in a claim of its own, name that cla
 `OIDC_EMAIL_VERIFIED_CLAIM`; it is read the same way, only when `email_verified` is absent. For
 Microsoft Entra ID, add the optional ID token claims `email` and `xms_edov` under **Token
 configuration** and set `OIDC_EMAIL_VERIFIED_CLAIM=xms_edov`.
+
+### Microsoft 365 tools for bots
+
+When the issuer is a Microsoft Entra ID tenant, bots can read and send Outlook mail, browse,
+read and upload SharePoint files, and read and send Teams chats as the person who signed in.
+Register a web app in Entra ID, add the redirect URI above and a client secret, grant the
+delegated Microsoft Graph permissions you want bots to have, and put the values in `.env`:
+
+```env
+OIDC_ISSUER=https://login.microsoftonline.com/replace-with-tenant-id/v2.0
+OIDC_CLIENT_ID=replace-with-client-id
+OIDC_CLIENT_SECRET=replace-with-client-secret
+OIDC_NAME=Microsoft
+OIDC_SCOPES=offline_access User.Read User.ReadBasic.All Mail.ReadWrite Mail.Send Sites.ReadWrite.All Files.ReadWrite Chat.ReadWrite ChatMessage.Send
+```
+
+`offline_access` is required: Rakazo keeps the refresh token each sign-in grants, encrypted in
+the secret store, and renews access from it while bots run. Tools appear for a person after
+their next Microsoft sign-in. Sending mail, uploading files and sending messages ask for
+approval like other actions that change something. A person who has not signed in for the
+lifetime of an Entra ID refresh token (90 days by default) signs in again to keep the tools.
 
 Sign-in never links accounts by email, except to claim an account
 [directory provisioning](#directory-provisioning-scim) created.

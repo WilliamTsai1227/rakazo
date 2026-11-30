@@ -294,6 +294,7 @@ beforeEach(() => {
         if (!value || value.challenge !== challenge) return json({ error: "invalid_grant" }, 400);
         return json({
           access_token: "fake-access-token",
+          refresh_token: "fake-refresh-token",
           token_type: "Bearer",
           expires_in: 300,
           ...(omitIdToken
@@ -520,6 +521,22 @@ describe("OIDC callbacks", () => {
     expect(String(stored().idToken)).not.toContain(".");
     expect(await openIdToken(secret, String(stored().idToken))).toMatch(/^ey/);
     expect(await (await request("/account-security")).json()).toMatchObject({ ssoLinked: true });
+  });
+  it("hands the refresh token to the server after each sign-in, when it keeps them", async () => {
+    const handed: Array<[string, string]> = [];
+    setup({
+      onOidcRefreshToken: async (userId, refreshToken) => {
+        handed.push([userId, refreshToken]);
+      },
+    });
+    await signIn();
+    cookies = "";
+    await signIn();
+    const userId = String(rows("account").find((account) => account.providerId === "oidc")?.userId);
+    expect(handed).toEqual([
+      [userId, "fake-refresh-token"],
+      [userId, "fake-refresh-token"],
+    ]);
   });
   it("keeps accounts stored before token encryption working, then encrypts them", async () => {
     setup();

@@ -28,6 +28,7 @@ import {
   createSecurityEventPruner,
   securityEventRetentionDays,
 } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
 import { cliModelRuntime } from "../../cli-models/runtime.js";
 import { reconcileCloudAgents } from "../../cloud-agents/cloud-agent-service.js";
 import { createIdleComputerSweeper } from "../../computers/computer-idle.js";
@@ -36,6 +37,13 @@ import { createConnectorStack } from "../../integrations/connector-registry.js";
 import type { RemoteConnectorDependencies } from "../../integrations/installed-connectors.js";
 import { InstalledConnectorProvider } from "../../integrations/installed-connectors.js";
 import { IntegrationProviderSettings } from "../../integrations/integration-provider-settings.js";
+import type { SignInClient } from "../../integrations/sign-in-delegation.js";
+import {
+  hasSignInRefreshToken,
+  loadSignInRefreshToken,
+  signInClientFromEnv,
+  storeSignInRefreshToken,
+} from "../../integrations/sign-in-delegation.js";
 import { McpConnector, mcpStdioOptionsFromEnv } from "../../mcp/mcp-connector.js";
 import { McpOAuthBroker } from "../../mcp/mcp-oauth.js";
 import { reconcileMediaVideos } from "../../media/media-video-poll.js";
@@ -59,6 +67,7 @@ import {
   ComposioConnector,
   isComposioEnabled,
 } from "../../providers/integration/composio/composio-connector.js";
+import { microsoftGraphConnector } from "../../providers/integration/microsoft-graph/microsoft-graph-connector.js";
 import type { PipedreamEnvironmentValues } from "../../providers/integration/pipedream/pipedream-connector.js";
 import {
   isPipedreamEnabled,
@@ -111,6 +120,8 @@ export interface RunRuntimeEnv extends PipedreamEnvironmentValues {
   inboundEmailDomain: string | undefined;
   /** The web app's origin; an ask sent to a chat app links to the bot's chat there. */
   webOrigin: string;
+  /** The OpenID Connect client people sign in with, which connectors may act through. */
+  signInClient: SignInClient | undefined;
 }
 
 /** The worker's reading of the run runtime settings, values and defaults as the worker has them. */
@@ -146,6 +157,7 @@ export function runRuntimeEnvFromProcess(source: NodeJS.ProcessEnv): RunRuntimeE
     workspaceSaveLimits: workspaceSaveLimits(source),
     inboundEmailDomain: source.INBOUND_EMAIL_DOMAIN?.trim().toLowerCase() || undefined,
     webOrigin: webOriginFromEnv(source),
+    signInClient: signInClientFromEnv(source),
   };
 }
 
@@ -209,8 +221,13 @@ export function createConnectorRuntime(
         : undefined),
     pipedream,
   });
+  const signInConnector = microsoftGraphConnector(env.signInClient, {
+    hasRefreshToken: (userId) => hasSignInRefreshToken({ prisma }, userId),
+    refreshToken: (userId, signal) => loadSignInRefreshToken({ prisma, secrets }, userId, signal),
+  });
   const stack = createConnectorStack(composio, [
     installed,
+    ...(signInConnector ? [signInConnector] : []),
     ...integrationSettings
       .providers()
       .filter((provider) => !composio || provider.describe().id !== "composio"),
@@ -222,7 +239,23 @@ export function createConnectorRuntime(
     ...network,
     allowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
   });
-  return { mcpOAuth, mcp, pipedream, installed, integrationSettings, stack, userCloudAgents };
+  return {
+    mcpOAuth,
+    mcp,
+    pipedream,
+    installed,
+    integrationSettings,
+    stack,
+    userCloudAgents,
+    /** Keeps each sign-in's refresh token, only when a connector acts through people's sign-in. */
+    keepSignInRefreshToken: signInConnector
+      ? (userId: string, refreshToken: string) =>
+          bestEffort(
+            "store sign-in refresh token",
+            storeSignInRefreshToken({ prisma, secrets }, userId, refreshToken),
+          ).then(() => undefined)
+      : undefined,
+  };
 }
 
 export type ConnectorRuntime = ReturnType<typeof createConnectorRuntime>;
